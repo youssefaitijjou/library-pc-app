@@ -110,6 +110,8 @@ class Agent extends EventEmitter {
     if (this.supervising || this.ending) return;
     this.supervising = true;
     try {
+      // A guest is signed in: the automatic sign-in after an app log-off has done its job, so turn it off again.
+      { const cur = await this.win.consoleSession().catch(() => null); if (this.forceAutoLogonOn && cur && this.isPatron(cur) && this.boot && this.boot.setForceAutoLogon) { this.forceAutoLogonOn = false; await this.boot.setForceAutoLogon(false).catch(() => {}); } }
       const s = await this.win.consoleSession();
       if (this.adminSwitch) {
         // Staff are switching to the admin account. Restore guest auto-sign-in once someone signs in (so the
@@ -326,6 +328,9 @@ class Agent extends EventEmitter {
         } else {
           const sid = this.patronSession;
           if (sid !== null) {
+            // The app ends this session itself: sign the guest back in automatically after the log-off.
+            if (this.boot && this.boot.setForceAutoLogon) await this.boot.setForceAutoLogon(true).catch(() => {});
+            this.forceAutoLogonOn = true;
             await this.win.logoff(sid);
             // Wait until the session is gone (the automatic sign-in will start a fresh one).
             const t0 = this.now();

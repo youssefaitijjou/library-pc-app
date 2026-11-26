@@ -250,8 +250,9 @@ function createBootstrap({ run = defaultRun, post = postJson, log = console, dat
     if (!r.ok) { log.warn(`[bootstrap] patron account setup failed: ${r.stderr.trim()}`); return; }
     const g = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psGroups], { env });
     if (!g.ok) log.warn(`[bootstrap] patron account groups: ${g.stderr.trim()}`);
-    // Default: the PC signs in to the guest account by itself. Signing out shows the normal Windows sign-in screen.
-    for (const [name, value] of [['AutoAdminLogon', '1'], ['DefaultUserName', account], ['DefaultDomainName', '.'], ['ForceAutoLogon', '1']]) {
+    // The PC starts signed in to the guest account. ForceAutoLogon stays 0 so that signing out shows the Windows
+    // account list (staff can pick the admin account); the app turns it on only when it ends a session itself.
+    for (const [name, value] of [['AutoAdminLogon', '1'], ['DefaultUserName', account], ['DefaultDomainName', '.'], ['ForceAutoLogon', '0']]) {
       await run('reg.exe', ['add', WINLOGON, '/v', name, '/t', 'REG_SZ', '/d', value, '/f']);
     }
     // Empty password for the automatic sign-in (reg.exe can't write an empty string with /d "", so via PowerShell).
@@ -289,6 +290,13 @@ function createBootstrap({ run = defaultRun, post = postJson, log = console, dat
   }
 
   /** Turn the guest auto-sign-in on or off (used when staff switch to the admin account at the PC). */
+  /** Sign the guest back in automatically after the app ends a session (on) or leave the account list after a manual sign-out (off). */
+  async function setForceAutoLogon(on) {
+    const r = await run('reg.exe', ['add', WINLOGON, '/v', 'ForceAutoLogon', '/t', 'REG_SZ', '/d', on ? '1' : '0', '/f']);
+    if (!r.ok) log.warn(`[autologon] could not set ForceAutoLogon ${on ? 'on' : 'off'}: ${r.stderr.trim()}`);
+    return r.ok;
+  }
+
   async function setAutoLogon(on) {
     const r = await run('reg.exe', ['add', WINLOGON, '/v', 'AutoAdminLogon', '/t', 'REG_SZ', '/d', on ? '1' : '0', '/f']);
     if (!r.ok) log.warn(`[autologon] could not set to ${on ? 'on' : 'off'}: ${r.stderr.trim()}`);
@@ -316,7 +324,7 @@ function createBootstrap({ run = defaultRun, post = postJson, log = console, dat
     return r.ok;
   }
 
-  return { apply, deploySettings, applyPatronPolicies, ensurePatronSignIn, clearPatronPassword, setAutoLogon, setUninstallLock };
+  return { apply, deploySettings, applyPatronPolicies, ensurePatronSignIn, clearPatronPassword, setAutoLogon, setForceAutoLogon, setUninstallLock };
 }
 
 // Always, at any security level: patrons can't install apps from the Microsoft Store (they are non-admins, so

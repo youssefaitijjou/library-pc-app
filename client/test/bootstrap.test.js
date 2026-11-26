@@ -198,3 +198,13 @@ test('uninstall lock: the Windows uninstall button is disabled only once the PC 
   const offCall = w.calls.reverse().find(([f, a]) => f === 'powershell.exe' && /NoRemove/.test(a.join(' ')));
   assert.match(offCall[1].join(' '), /NoRemove .*-Value 0/);
 });
+
+test('ForceAutoLogon: off by default so a manual sign-out shows the account list; the app can turn it on for its own log-off', async () => {
+  const w = fakeWindows();
+  const boot = createBootstrap({ run: w.run, log: quiet, dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'lpc-boot-')) });
+  await boot.setForceAutoLogon(true);
+  const key = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon';
+  assert.equal(w.reg[key].ForceAutoLogon, '1');
+  await boot.setForceAutoLogon(false);
+  assert.equal(w.reg[key].ForceAutoLogon, '0');
+});
