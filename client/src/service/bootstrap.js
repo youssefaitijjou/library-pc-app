@@ -277,7 +277,8 @@ function createBootstrap({ run = defaultRun, post = postJson, log = console, dat
     if (!r.ok) { log.warn(`[bootstrap] patron account setup failed: ${r.stderr.trim()}`); return; }
     const g = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psGroups], { env });
     if (!g.ok) log.warn(`[bootstrap] patron account groups: ${g.stderr.trim()}`);
-    for (const [name, value] of [['AutoAdminLogon', '1'], ['DefaultUserName', account], ['DefaultDomainName', '.'], ['ForceAutoLogon', '1']]) {
+    // No automatic sign-in: the PC waits at the Windows sign-in screen, and the guest account is used only when someone picks it.
+    for (const [name, value] of [['AutoAdminLogon', '0'], ['DefaultUserName', account], ['DefaultDomainName', '.'], ['ForceAutoLogon', '0']]) {
       await run('reg.exe', ['add', WINLOGON, '/v', name, '/t', 'REG_SZ', '/d', value, '/f']);
     }
     // Empty password for the automatic sign-in (reg.exe can't write an empty string with /d "", so via PowerShell).

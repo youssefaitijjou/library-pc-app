@@ -453,7 +453,7 @@ test('guest account is set up WITHOUT a password and the guest cannot change it'
   assert.doesNotMatch(src, /'DefaultPassword', password/, 'no random password for the automatic sign-in any more');
 });
 
-test('switch to admin account: wrong password refused; correct one turns off auto-login, logs the guest off, and restores it when the admin signs in', { skip: process.platform !== 'win32' }, async () => {
+test('switch to admin account: wrong password refused; correct one turns off auto-login, logs the guest off, and keeps it off when the admin signs in (no automatic guest sign-in)', { skip: process.platform !== 'win32' }, async () => {
   const { agent, win } = makeAgent();
   const autologon = [];
   agent.boot = { setAutoLogon: async (on) => { autologon.push(on); return true; } };
@@ -472,7 +472,7 @@ test('switch to admin account: wrong password refused; correct one turns off aut
   // The admin signs in -> auto-login is restored (so the guest returns when the admin signs out) and the switch ends.
   win.current = { id: 2, user: 'LibraryAdmin' };
   await agent.supervise();
-  assert.deepEqual(autologon, [false, true]);
+  assert.deepEqual(autologon, [false, false]);
   assert.equal(agent.adminSwitch, null);
 });
 

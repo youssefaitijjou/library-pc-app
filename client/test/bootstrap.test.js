@@ -59,7 +59,7 @@ test('first start: config from MSI/GPO settings, enrollment, then patron sign-in
   // Patron account + automatic sign-in configured after enrolling.
   assert.ok(w.calls.some(([f, a]) => f === 'powershell.exe' && /New-LocalUser/.test(a.join(' '))));
   const wl = w.reg['HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon'];
-  assert.equal(wl.AutoAdminLogon, '1');
+  assert.equal(wl.AutoAdminLogon, '0', 'no automatic sign-in: the guest is used only when someone picks it');
   assert.equal(wl.DefaultUserName, 'Patron');
   // secrets.json locked down to SYSTEM + Administrators.
   assert.ok(w.calls.some(([f, a]) => f === 'icacls.exe' && a[0].endsWith('secrets.json') && a.includes('*S-1-5-18:F')));
@@ -173,7 +173,7 @@ test('setup QR: the waiting PC keeps its QR and code, and is signed in to the (l
   assert.equal(r.configured, false);
   assert.deepEqual(r.setup, { code: 'K7M-Q3R', url: 'https://pc.example.org/setup/K7M-Q3R', qrSvg: '<svg/>' });
   const winlogon = Object.entries(w.reg).find(([k]) => /Winlogon$/i.test(k));
-  assert.equal(winlogon && String(winlogon[1].AutoAdminLogon), '1', 'patron signed in so the lock screen can show the QR');
+  assert.equal(winlogon && String(winlogon[1].AutoAdminLogon), '0', 'no automatic sign-in');
   r = await boot.apply();
   assert.equal(r.setup.code, 'K7M-Q3R');
   approved = true;
