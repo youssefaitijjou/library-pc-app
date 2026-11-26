@@ -203,7 +203,7 @@ test('ForceAutoLogon: off by default so a manual sign-out shows the account list
   const w = fakeWindows();
   const boot = createBootstrap({ run: w.run, log: quiet, dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'lpc-boot-')) });
   await boot.setForceAutoLogon(true);
-  const key = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon';
+  const key = 'HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon';
   assert.equal(w.reg[key].ForceAutoLogon, '1');
   await boot.setForceAutoLogon(false);
   assert.equal(w.reg[key].ForceAutoLogon, '0');
