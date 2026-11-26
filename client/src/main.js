@@ -363,6 +363,8 @@ function applyView(view) {
 setInterval(() => {
   if (!cfg || cfg.devMode || !isLocked()) return;
   if (examWin && !examWin.isDestroyed()) { keepExamOnTop(); return; } // during an exam the exam window stays on top of the lock
+  // Full screen is checked here too: Windows can drop it (taskbar, display change), so ask for it again.
+  for (const d of lockWins) if (!d.isDestroyed() && d.isVisible() && !d.isFullScreen()) d.setFullScreen(true);
   const w = lockWins[0];
   if (!w.isFocused()) { w.setAlwaysOnTop(true, 'screen-saver'); w.moveTop(); w.focus(); }
 }, 1500);
