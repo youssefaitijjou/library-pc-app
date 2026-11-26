@@ -227,7 +227,15 @@ function createBootstrap({ run = defaultRun, post = postJson, log = console, dat
       }
       return;
     }
-    if (active) return;
+    if (active) {
+      // Already signed in automatically: still make sure sign-out shows the account list. Older installs
+      // (1.22 and 1.23) set ForceAutoLogon to 1, which sends the PC straight back to the guest on sign-out.
+      if (String(wl.ForceAutoLogon) === '1') {
+        await run('reg.exe', ['add', WINLOGON, '/v', 'ForceAutoLogon', '/t', 'REG_SZ', '/d', '0', '/f']);
+        log.info('[bootstrap] ForceAutoLogon reset to 0 (sign-out shows the account list)');
+      }
+      return;
+    }
     if (!/^[A-Za-z0-9._-]{1,20}$/.test(account)) { log.warn(`[bootstrap] invalid patron account name "${account}"`); return; }
     // No password: patrons never type one, and Windows only allows blank-password accounts at the PC itself
     // (not over the network). The account may not change its own password; any other change is undone by the service.
