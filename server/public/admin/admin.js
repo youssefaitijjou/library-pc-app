@@ -135,6 +135,14 @@
   }
 
   // A library peripheral was unplugged (or plugged back in): message + short beep for "unplugged".
+  function say(text) {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US'; u.rate = 1; u.volume = 1;
+      window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
+    } catch { /* no speech available: the beep and the dialog still show */ }
+  }
   function beep() {
     try {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -155,6 +163,7 @@
       devAlerts.push({ ...a });
       showDeviceDialog();
       beep();
+      say(`${a.kind || 'Device'} ${a.name || ''} was unplugged from ${a.pcName || 'a computer'}${a.zone ? `, ${a.zone}` : ''}.`);
     } else {
       const open = devAlerts.find((x) => !x.back && x.pcId === a.pcId && x.name === a.name);
       if (open && $('#devDialog').open) { open.back = true; open.backAt = a.at; showDeviceDialog(); } else toast(`✓ ${a.kind} plugged back in on ${a.pcName}`);
