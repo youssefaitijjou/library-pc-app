@@ -392,7 +392,7 @@ async function createApp(config, { databaseUrl = config.databaseUrl, now } = {})
   admin.post('/show/stop', h(async (req, res) => res.json(await library.stopShow(actor(req)))));
 
   admin.patch('/pcs/:id',h(async (req, res) => { await library.updatePc(req.params.id, req.body, actor(req)); res.json({ ok: true }); }));
-  admin.delete('/pcs/:id', h(async (req, res) => { await library.deletePc(req.params.id, actor(req)); res.json({ ok: true }); }));
+  admin.delete('/pcs/:id', h(async (req, res) => { const r = await library.deletePc(req.params.id, actor(req)); res.json({ ok: true, uninstallSent: r.uninstallSent }); }));
   admin.post('/pcs/:id/disable', h(async (req, res) => { await library.setDisabled(req.params.id, true, req.body.reason, actor(req)); res.json({ ok: true }); }));
   admin.post('/pcs/:id/enable', h(async (req, res) => { await library.setDisabled(req.params.id, false, '', actor(req)); res.json({ ok: true }); }));
   // Device tokens: issue a new one (shown once; the old one stops working) or revoke.

@@ -966,7 +966,7 @@
       const r = await ask(`Disable ${p.name} (maintenance)`, [{ type: 'note', label: 'The PC is kept but not given to patrons. Any session ends.' }, { name: 'reason', label: 'Reason (shown on the PC)', value: 'Out of order' }], 'Disable');
       if (r) act(() => api('POST', `${base}/disable`, { reason: r.reason }), 'PC disabled');
     } else if (a.dataset.rowA === 'enable') act(() => api('POST', `${base}/enable`), 'PC enabled');
-    else if (a.dataset.rowA === 'delete' && await confirmBox(`Remove ${p.name}? It disappears from the maps too. ${p.enrolled ? 'Its device token stops working.' : ''}`)) act(() => api('DELETE', base), 'PC removed');
+    else if (a.dataset.rowA === 'delete' && await confirmBox(`Remove ${p.name}? The Library PC app is uninstalled from that computer (if it is online). It disappears from the maps too.`)) act(async () => { const r = await api('DELETE', base); toast(r.uninstallSent ? 'PC removed and the app is being uninstalled' : 'PC removed. It was offline, so uninstall the app on that computer with the offline code.', !r.uninstallSent); }, null);
   };
 
   $('#pcCountApply').onclick = () => act(async () => {

@@ -336,10 +336,14 @@ class Library extends EventEmitter {
     return this.locked(async () => {
       await this.mustPc(id);
       if (await this.openSessionForPc(id) || await this.pendingReservationForPc(id)) throw new AppError('conflict', 'PC is in use or reserved');
+      const wasOnline = this.online.has(id);
       await this.db.run('DELETE FROM pcs WHERE id = ?', [id]);
       await this.audit(actor, 'pc.delete', id);
-      this.fire('pc-revoked', id);
+      // Online: the PC gets the uninstall command first, then its connection is closed (see realtime).
+      // Offline: the record and token are gone, so the app stays on the machine until it is uninstalled there.
+      if (wasOnline) this.fire('pc-removed', id); else this.fire('pc-revoked', id);
       this.fire('changed');
+      return { uninstallSent: wasOnline };
     });
   }
 

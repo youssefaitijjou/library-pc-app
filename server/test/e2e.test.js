@@ -1828,3 +1828,16 @@ test('lock-screen background reaches the PCs; a PC can report an uninstall attem
   assert.equal((await admin('PUT', '/api/admin/lock-background', { assetId: '' })).status, 200);
   await until(() => pc.server && !pc.server.lockBackground);
 });
+
+test('remove from the dashboard: an online PC is told to uninstall itself, then disconnected', async () => {
+  const admin = await login('admin@library.org');
+  const pc = onlinePcs().find((p) => p.view().state === 'free');
+  assert.ok(pc, 'need a free online PC');
+  const cmds = [];
+  pc.on('command', (c) => cmds.push(c));
+  const r = await admin('DELETE', `/api/admin/pcs/${pc.cfg.pcId}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.uninstallSent, true);
+  await until(() => cmds.some((c) => c.type === 'uninstall'));
+  await until(() => pc.connection !== 'online', 5000);
+});

@@ -209,6 +209,13 @@ function createRealtime({ server, library, config, auth, isSecure }) {
   library.on('show', () => { for (const id of pcSockets.keys()) pushState(id); });
   // Token rotated or revoked: drop the connection; only the new token can reconnect.
   library.on('pc-revoked', (pcId) => { const ws = pcSockets.get(pcId); if (ws) ws.close(4003, 'device token changed'); });
+  // Removed from the dashboard while online: tell the PC to uninstall itself, then drop the connection.
+  library.on('pc-removed', (pcId) => enqueue(pcId, () => {
+    const ws = pcSockets.get(pcId);
+    if (!ws) return;
+    send(ws, { type: 'uninstall' });
+    setTimeout(() => { try { ws.close(4003, 'removed from the dashboard'); } catch { /* already gone */ } }, 2000);
+  }));
 
   // ------------------------------------------------------------- admins
   let pending = null;
