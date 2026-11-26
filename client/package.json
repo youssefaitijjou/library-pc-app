@@ -1,7 +1,7 @@
 {
   "name": "library-pc-client",
   "productName": "Library PC",
-  "version": "1.22.0",
+  "version": "1.23.0",
   "description": "Lock screen and session timer for library PCs",
   "main": "src/main.js",
   "private": true,
