@@ -568,7 +568,7 @@ class Agent extends EventEmitter {
   async endAdminSwitch() {
     if (!this.adminSwitch) return;
     this.adminSwitch = null;
-    if (this.boot && this.boot.setAutoLogon) await this.boot.setAutoLogon(true).catch(() => {}); // the guest comes back at sign-out
+    if (this.boot && this.boot.setAutoLogon) await this.boot.setAutoLogon(false).catch(() => {}); // no automatic sign-in: the account list shows
   }
 
   /** The app's own version ("1.14.0"), or null. */

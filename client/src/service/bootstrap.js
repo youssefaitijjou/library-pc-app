@@ -228,12 +228,9 @@ function createBootstrap({ run = defaultRun, post = postJson, log = console, dat
       return;
     }
     if (active) {
-      // Already signed in automatically: still make sure sign-out shows the account list. Older installs
-      // (1.22 and 1.23) set ForceAutoLogon to 1, which sends the PC straight back to the guest on sign-out.
-      if (String(wl.ForceAutoLogon) === '1') {
-        await run('reg.exe', ['add', WINLOGON, '/v', 'ForceAutoLogon', '/t', 'REG_SZ', '/d', '0', '/f']);
-        log.info('[bootstrap] ForceAutoLogon reset to 0 (sign-out shows the account list)');
-      }
+      // Older installs turned automatic sign-in on: turn it off so the PC shows the account list when it starts.
+      await run('reg.exe', ['add', WINLOGON, '/v', 'AutoAdminLogon', '/t', 'REG_SZ', '/d', '0', '/f']);
+      log.info('[bootstrap] automatic sign-in turned off (the account list shows at start-up)');
       return;
     }
     if (!/^[A-Za-z0-9._-]{1,20}$/.test(account)) { log.warn(`[bootstrap] invalid patron account name "${account}"`); return; }
@@ -258,9 +255,8 @@ function createBootstrap({ run = defaultRun, post = postJson, log = console, dat
     if (!r.ok) { log.warn(`[bootstrap] patron account setup failed: ${r.stderr.trim()}`); return; }
     const g = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psGroups], { env });
     if (!g.ok) log.warn(`[bootstrap] patron account groups: ${g.stderr.trim()}`);
-    // The PC starts signed in to the guest account. ForceAutoLogon stays 0 so that signing out shows the Windows
-    // account list (staff can pick the admin account); the app turns it on only when it ends a session itself.
-    for (const [name, value] of [['AutoAdminLogon', '1'], ['DefaultUserName', account], ['DefaultDomainName', '.'], ['ForceAutoLogon', '0']]) {
+    // No automatic sign-in: when the PC turns on, the Windows account list appears and the person picks Guest or admin.
+    for (const [name, value] of [['AutoAdminLogon', '0'], ['DefaultUserName', account], ['DefaultDomainName', '.'], ['ForceAutoLogon', '0']]) {
       await run('reg.exe', ['add', WINLOGON, '/v', name, '/t', 'REG_SZ', '/d', value, '/f']);
     }
     // Empty password for the automatic sign-in (reg.exe can't write an empty string with /d "", so via PowerShell).

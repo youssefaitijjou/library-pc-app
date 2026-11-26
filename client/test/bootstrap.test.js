@@ -59,7 +59,7 @@ test('first start: config from MSI/GPO settings, enrollment, then patron sign-in
   // Patron account + automatic sign-in configured after enrolling.
   assert.ok(w.calls.some(([f, a]) => f === 'powershell.exe' && /New-LocalUser/.test(a.join(' '))));
   const wl = w.reg['HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon'];
-  assert.equal(wl.AutoAdminLogon, '1', 'the PC signs in to the guest account by default');
+  assert.equal(wl.AutoAdminLogon, '0', 'no automatic sign-in: the account list shows when the PC turns on');
   assert.equal(wl.DefaultUserName, 'Patron');
   // secrets.json locked down to SYSTEM + Administrators.
   assert.ok(w.calls.some(([f, a]) => f === 'icacls.exe' && a[0].endsWith('secrets.json') && a.includes('*S-1-5-18:F')));
@@ -173,7 +173,7 @@ test('setup QR: the waiting PC keeps its QR and code, and is signed in to the (l
   assert.equal(r.configured, false);
   assert.deepEqual(r.setup, { code: 'K7M-Q3R', url: 'https://pc.example.org/setup/K7M-Q3R', qrSvg: '<svg/>' });
   const winlogon = Object.entries(w.reg).find(([k]) => /Winlogon$/i.test(k));
-  assert.equal(winlogon && String(winlogon[1].AutoAdminLogon), '1', 'patron signed in so the lock screen can show the QR');
+  assert.equal(winlogon && String(winlogon[1].AutoAdminLogon), '0', 'no automatic sign-in');
   r = await boot.apply();
   assert.equal(r.setup.code, 'K7M-Q3R');
   approved = true;
@@ -209,7 +209,7 @@ test('ForceAutoLogon: off by default so a manual sign-out shows the account list
   assert.equal(w.reg[key].ForceAutoLogon, '0');
 });
 
-test('an already signed-in PC from an older install: sign-out is no longer forced back to the guest', async () => {
+test('an older install that signed in automatically: automatic sign-in is turned off', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lpc-boot-'));
   fs.mkdirSync(path.join(dataDir, 'state'), { recursive: true });
   fs.writeFileSync(path.join(dataDir, 'state', 'patron-nopassword'), '1'); // the guest is already set up
@@ -217,6 +217,5 @@ test('an already signed-in PC from an older install: sign-out is no longer force
   const boot = createBootstrap({ run: w.run, log: quiet, dataDir });
   await boot.ensurePatronSignIn('Patron', true);
   const key = 'HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon';
-  assert.equal(w.reg[key].ForceAutoLogon, '0');
-  assert.equal(w.reg[key].AutoAdminLogon, '1', 'automatic sign-in at start-up stays on');
+  assert.equal(w.reg[key].AutoAdminLogon, '0', 'older automatic sign-in is turned off');
 });

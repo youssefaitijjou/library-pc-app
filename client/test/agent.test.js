@@ -472,7 +472,7 @@ test('switch to admin account: wrong password refused; correct one turns off aut
   // The admin signs in -> auto-login is restored (so the guest returns when the admin signs out) and the switch ends.
   win.current = { id: 2, user: 'LibraryAdmin' };
   await agent.supervise();
-  assert.deepEqual(autologon, [false, true]);
+  assert.deepEqual(autologon, [false, false]);
   assert.equal(agent.adminSwitch, null);
 });
 
