@@ -208,3 +208,15 @@ test('ForceAutoLogon: off by default so a manual sign-out shows the account list
   await boot.setForceAutoLogon(false);
   assert.equal(w.reg[key].ForceAutoLogon, '0');
 });
+
+test('an already signed-in PC from an older install: sign-out is no longer forced back to the guest', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lpc-boot-'));
+  fs.mkdirSync(path.join(dataDir, 'state'), { recursive: true });
+  fs.writeFileSync(path.join(dataDir, 'state', 'patron-nopassword'), '1'); // the guest is already set up
+  const w = fakeWindows({ winlogon: { AutoAdminLogon: '1', DefaultUserName: 'Patron', ForceAutoLogon: '1' } });
+  const boot = createBootstrap({ run: w.run, log: quiet, dataDir });
+  await boot.ensurePatronSignIn('Patron', true);
+  const key = 'HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon';
+  assert.equal(w.reg[key].ForceAutoLogon, '0');
+  assert.equal(w.reg[key].AutoAdminLogon, '1', 'automatic sign-in at start-up stays on');
+});
