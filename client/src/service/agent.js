@@ -542,7 +542,13 @@ class Agent extends EventEmitter {
    * scan (authorised by the admin's own Google account – `by` names which).
    */
   async doAdminSwitch(by) {
-    if (!this.serviceMode || this.cfg.devMode || process.platform !== 'win32' || !this.boot || !this.boot.setAutoLogon) return { ok: false, error: 'Switching to the admin account only works on an installed PC.' };
+    if (this.cfg.devMode) {
+      // Test mode (npm run demo): nothing is signed out, but the staff can see the switch happen.
+      this.log.info(`[admin-switch] test mode (${by}): would sign the guest out and show the admin account sign-in`);
+      this.sendUi({ type: 'notice', title: 'Test mode: admin account', text: 'On an installed PC the guest is signed out now and the Windows sign-in for the admin account appears. Nothing is signed out in test mode.', level: 'info', autoCloseMs: 12000 });
+      return { ok: true, simulated: true };
+    }
+    if (!this.serviceMode || process.platform !== 'win32' || !this.boot || !this.boot.setAutoLogon) return { ok: false, error: 'Switching to the admin account only works on an installed PC.' };
     if (this.client.session) return { ok: false, error: 'A patron session is running. End it from the dashboard first.' };
     const s = await this.win.consoleSession().catch(() => null);
     this.adminSwitch = { phase: 'waiting', deadline: this.now() + 10 * MIN };
