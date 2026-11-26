@@ -98,6 +98,62 @@ async function createApp(config, { databaseUrl = config.databaseUrl, now } = {})
   refreshLatestInstaller();
   setInterval(refreshLatestInstaller, 5 * 60_000).unref?.();
   app.get('/install', installOn, (req, res) => res.sendFile(path.join(pub, 'install.html')));
+  // One-click install: a small Windows script with this server's address already filled in. Double-click it, accept
+  // the administrator prompt once, and it downloads the newest installer, checks it, installs it and reports the result.
+  app.get('/install/setup.cmd', installOn, h(async (req, res) => {
+    const i = await latestInstaller(downloadsDir());
+    if (!i) return res.status(404).type('text/plain').send('The installer is not on the server yet. Ask your administrator.');
+    const server = String(library.publicUrl || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+    // The script is cmd text: only accept a plain web address so nothing can be injected into it.
+    if (!/^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/.test(server)) return res.status(500).type('text/plain').send('This server address cannot be used for the one-click installer. Ask your administrator.');
+    const script = [
+      '@echo off',
+      'setlocal',
+      'title code212 Computers - installer',
+      'net session >nul 2>&1',
+      'if %errorlevel% neq 0 (',
+      '  echo Asking Windows for administrator permission...',
+      '  powershell -NoProfile -Command "Start-Process -FilePath \'%~f0\' -Verb RunAs"',
+      '  exit /b',
+      ')',
+      `set "SERVER=${server}"`,
+      `set "MSI=%TEMP%\\code212-${i.version}.msi"`,
+      `set "SHA=${i.sha256}"`,
+      'echo.',
+      `echo Installing code212 Computers ${i.version} for this server:`,
+      'echo   %SERVER%',
+      'echo.',
+      'echo [1/3] Downloading the installer...',
+      `curl.exe -L -f -sS -o "%MSI%" "%SERVER%/downloads/${i.name}"`,
+      'if errorlevel 1 goto failed',
+      'echo [2/3] Checking the download...',
+      'for /f %%h in (\'powershell -NoProfile -Command "(Get-FileHash -Algorithm SHA256 \'%MSI%\').Hash"\') do set "GOT=%%h"',
+      'if /i not "%GOT%"=="%SHA%" (',
+      '  echo The download does not match the server. Try again, or ask your administrator.',
+      '  goto failed',
+      ')',
+      'echo [3/3] Installing (this takes about a minute)...',
+      'msiexec /i "%MSI%" /qb /L*v "%TEMP%\\code212-install.log" SERVERURL=%SERVER%',
+      'if errorlevel 1 (',
+      '  echo The installation did not finish. The log is at %TEMP%\\code212-install.log',
+      '  goto failed',
+      ')',
+      'echo.',
+      'echo Done. The computer now waits for library staff to approve it.',
+      'pause',
+      'exit /b 0',
+      ':failed',
+      'echo.',
+      'echo Installation failed.',
+      'pause',
+      'exit /b 1',
+      '',
+    ].join('\r\n');
+    res.set('Content-Type', 'application/octet-stream');
+    res.set('Content-Disposition', 'attachment; filename="Install code212 Computers.cmd"');
+    res.set('Cache-Control', 'no-store');
+    res.send(script);
+  }));
   app.get('/api/public/installer', installOn, h(async (req, res) => {
     const i = await latestInstaller(downloadsDir());
     res.json({

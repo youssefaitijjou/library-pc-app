@@ -1841,3 +1841,22 @@ test('remove from the dashboard: an online PC is told to uninstall itself, then 
   await until(() => cmds.some((c) => c.type === 'uninstall'));
   await until(() => pc.connection !== 'online', 5000);
 });
+
+test('one-click installer: the generated script has this server address, the installer name and its checksum', async () => {
+  const fs = require('fs'); const os = require('os'); const path = require('path'); const crypto = require('crypto');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lpc-oneclick-'));
+  srv.library.downloadsDir = dir;
+  fs.writeFileSync(path.join(dir, 'LibraryPC-1.30.0.msi'), 'one click installer bytes');
+  const r = await fetch(`${base}/install/setup.cmd`);
+  assert.equal(r.status, 200);
+  const text = await r.text();
+  assert.match(text, new RegExp(`set "SERVER=${base.replace(/[.]/g, '\.')}"`));
+  assert.match(text, /LibraryPC-1\.30\.0\.msi/);
+  assert.match(text, new RegExp(`set "SHA=${crypto.createHash('sha256').update('one click installer bytes').digest('hex')}"`));
+  assert.match(text, /msiexec \/i .* \/qb .* SERVERURL=%SERVER%/);
+  assert.match(text, /Start-Process .* -Verb RunAs/);
+  assert.match(r.headers.get('content-disposition'), /attachment; filename="Install code212 Computers\.cmd"/);
+  // Nothing is offered when the installer is missing.
+  fs.rmSync(path.join(dir, 'LibraryPC-1.30.0.msi'));
+  assert.equal((await fetch(`${base}/install/setup.cmd`)).status, 404);
+});
