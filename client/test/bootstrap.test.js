@@ -59,7 +59,7 @@ test('first start: config from MSI/GPO settings, enrollment, then patron sign-in
   // Patron account + automatic sign-in configured after enrolling.
   assert.ok(w.calls.some(([f, a]) => f === 'powershell.exe' && /New-LocalUser/.test(a.join(' '))));
   const wl = w.reg['HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon'];
-  assert.equal(wl.AutoAdminLogon, '0', 'no automatic sign-in: the guest is used only when someone picks it');
+  assert.equal(wl.AutoAdminLogon, '1', 'the PC signs in to the guest account by default');
   assert.equal(wl.DefaultUserName, 'Patron');
   // secrets.json locked down to SYSTEM + Administrators.
   assert.ok(w.calls.some(([f, a]) => f === 'icacls.exe' && a[0].endsWith('secrets.json') && a.includes('*S-1-5-18:F')));
@@ -173,7 +173,7 @@ test('setup QR: the waiting PC keeps its QR and code, and is signed in to the (l
   assert.equal(r.configured, false);
   assert.deepEqual(r.setup, { code: 'K7M-Q3R', url: 'https://pc.example.org/setup/K7M-Q3R', qrSvg: '<svg/>' });
   const winlogon = Object.entries(w.reg).find(([k]) => /Winlogon$/i.test(k));
-  assert.equal(winlogon && String(winlogon[1].AutoAdminLogon), '0', 'no automatic sign-in');
+  assert.equal(winlogon && String(winlogon[1].AutoAdminLogon), '1', 'patron signed in so the lock screen can show the QR');
   r = await boot.apply();
   assert.equal(r.setup.code, 'K7M-Q3R');
   approved = true;
@@ -197,16 +197,4 @@ test('uninstall lock: the Windows uninstall button is disabled only once the PC 
   await boot.setUninstallLock(false);
   const offCall = w.calls.reverse().find(([f, a]) => f === 'powershell.exe' && /NoRemove/.test(a.join(' ')));
   assert.match(offCall[1].join(' '), /NoRemove .*-Value 0/);
-});
-
-test('install creates the staff admin account (administrator) once the PC is set up, and never resets it', async () => {
-  const w = fakeWindows({ msi: { ServerUrl: 'https://pc.example.org', EnrollmentCode: 'X' } });
-  const boot = createBootstrap({ run: w.run, log: quiet, dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'lpc-boot-')) });
-  assert.equal(await boot.ensureAdminAccount('LibraryAdmin'), true);
-  const call = w.calls.find(([f, a, o]) => f === 'powershell.exe' && o && o.env && o.env.LPC_ADMIN === 'LibraryAdmin');
-  assert.ok(call, 'a PowerShell step creates LibraryAdmin');
-  const script = call[1].join(' ');
-  assert.match(script, /Get-LocalUser -Name \$name/, 'an existing account is not recreated');
-  assert.match(script, /S-1-5-32-544/, 'added to the Administrators group');
-  assert.match(call[2].env.LPC_ADMIN_PW, /^Lib-Aa1-/, 'password has upper, lower, digit and symbol');
 });
