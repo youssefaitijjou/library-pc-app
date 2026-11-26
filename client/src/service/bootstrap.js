@@ -208,6 +208,8 @@ function createBootstrap({ run = defaultRun, post = postJson, log = console, dat
     // Automatic patron sign-in also while waiting for setup: the lock screen covers everything and the
     // service logs the patron off if it can't keep the lock screen running.
     if (manage) await ensurePatronSignIn(cfg.patronAccount || 'Patron', configured || !!setup);
+    // The staff admin account, created once the PC is set up. Its password is then managed by the service.
+    if (manage && configured) await ensureAdminAccount(cfg.adminAccount || 'LibraryAdmin');
     return { configured, enrolled, settings: s, setup, rejected: !enrolled && !secrets.requestToken && !!secrets.requestRejectedAt, online: !offline };
   }
 
@@ -215,6 +217,31 @@ function createBootstrap({ run = defaultRun, post = postJson, log = console, dat
    * Patron account + automatic sign-in. While the PC is not configured, automatic sign-in is turned
    * off, so nobody gets an unlocked desktop.
    */
+  /**
+   * The staff admin account (LibraryAdmin by default): a local administrator, created if it is missing. Its password
+   * is set here to a random value and then managed by the service (AccountWatcher sends the real one to the server).
+   * An existing account is never reset.
+   */
+  async function ensureAdminAccount(account) {
+    if (!/^[A-Za-z0-9._-]{1,20}$/.test(account)) { log.warn(`[bootstrap] invalid admin account name "${account}"`); return false; }
+    // Upper case, lower case, a digit and a symbol are always present, which Windows requires.
+    const password = `Lib-Aa1-${crypto.randomBytes(12).toString('base64url')}`;
+    const ps = `
+      $ErrorActionPreference = 'Stop'
+      $name = $env:LPC_ADMIN
+      if (-not (Get-LocalUser -Name $name -ErrorAction SilentlyContinue)) {
+        $pw = ConvertTo-SecureString $env:LPC_ADMIN_PW -AsPlainText -Force
+        New-LocalUser -Name $name -Password $pw -FullName 'Library Admin' -Description 'Library PC staff account' -PasswordNeverExpires | Out-Null
+      }
+      $admins = Get-LocalGroup -SID 'S-1-5-32-544'
+      if (-not (Get-LocalGroupMember -Group $admins -Member $name -ErrorAction SilentlyContinue)) { Add-LocalGroupMember -Group $admins -Member $name }`;
+    const env = { ...process.env, LPC_ADMIN: account, LPC_ADMIN_PW: password };
+    const r = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], { env });
+    if (!r.ok) { log.warn(`[bootstrap] admin account setup failed: ${r.stderr.trim()}`); return false; }
+    log.info(`[bootstrap] admin account "${account}" ready (administrator; password managed by the service)`);
+    return true;
+  }
+
   async function ensurePatronSignIn(account, enable) {
     const wl = parseReg((await run('reg.exe', ['query', WINLOGON])).stdout);
     // The guest (patron) account has NO password (v2 marker); older installs had a random one and are converted once.
@@ -315,7 +342,7 @@ function createBootstrap({ run = defaultRun, post = postJson, log = console, dat
     return r.ok;
   }
 
-  return { apply, deploySettings, applyPatronPolicies, ensurePatronSignIn, clearPatronPassword, setAutoLogon, setUninstallLock };
+  return { apply, deploySettings, applyPatronPolicies, ensurePatronSignIn, ensureAdminAccount, clearPatronPassword, setAutoLogon, setUninstallLock };
 }
 
 // Always, at any security level: patrons can't install apps from the Microsoft Store (they are non-admins, so

@@ -138,3 +138,12 @@ body.idle-hidden #footer { opacity: 0; }
           box-shadow: 0 1.4vmin 4vmin rgba(0, 0, 0, .45); }
 #useBtn:hover { filter: brightness(1.08); }
 #useBtn[hidden] { display: none; }
+
+/* Free PC: choose Guest or Admin after pressing "Use this computer" */
+#chooser { position: fixed; right: 4vmin; bottom: 4vmin; z-index: 40; display: flex; flex-direction: column; gap: 1.6vmin; align-items: stretch;
+           padding: 2.4vmin; border-radius: 2.4vmin; background: rgba(10, 14, 28, .88); color: #fff; font: 600 2.4vmin var(--font); }
+#chooser[hidden] { display: none; }
+#chooser p { margin: 0 0 .6vmin; }
+#chooser button { padding: 1.8vmin 3.4vmin; border: none; border-radius: 1.8vmin; font: 700 2.6vmin var(--font); color: #fff; cursor: pointer;
+                  background: linear-gradient(135deg, var(--accent), var(--accent-strong, var(--accent))); }
+#chooser button#chooseAdmin { background: rgba(255,255,255,.14); }

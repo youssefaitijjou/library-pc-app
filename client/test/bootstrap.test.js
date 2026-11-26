@@ -198,3 +198,15 @@ test('uninstall lock: the Windows uninstall button is disabled only once the PC 
   const offCall = w.calls.reverse().find(([f, a]) => f === 'powershell.exe' && /NoRemove/.test(a.join(' ')));
   assert.match(offCall[1].join(' '), /NoRemove .*-Value 0/);
 });
+
+test('install creates the staff admin account (administrator) once the PC is set up, and never resets it', async () => {
+  const w = fakeWindows({ msi: { ServerUrl: 'https://pc.example.org', EnrollmentCode: 'X' } });
+  const boot = createBootstrap({ run: w.run, log: quiet, dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'lpc-boot-')) });
+  assert.equal(await boot.ensureAdminAccount('LibraryAdmin'), true);
+  const call = w.calls.find(([f, a, o]) => f === 'powershell.exe' && o && o.env && o.env.LPC_ADMIN === 'LibraryAdmin');
+  assert.ok(call, 'a PowerShell step creates LibraryAdmin');
+  const script = call[1].join(' ');
+  assert.match(script, /Get-LocalUser -Name \$name/, 'an existing account is not recreated');
+  assert.match(script, /S-1-5-32-544/, 'added to the Administrators group');
+  assert.match(call[2].env.LPC_ADMIN_PW, /^Lib-Aa1-/, 'password has upper, lower, digit and symbol');
+});

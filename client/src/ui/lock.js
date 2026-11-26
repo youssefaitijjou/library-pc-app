@@ -30,7 +30,7 @@
     clearInterval(examTick); examTick = null;
     applyBackground();
     if (view.state !== 'free') revealed = false; // reset the corner-button reveal once the PC is used / reserved
-    $('useBtn').hidden = true; document.body.classList.remove('idle-hidden'); // the free/reserved view re-sets these
+    $('useBtn').hidden = true; $('chooser').hidden = true; document.body.classList.remove('idle-hidden'); // the free/reserved view re-sets these
     $('trackNote').hidden = !view.tracking;
     $('pcNumber').textContent = view.pc.name || `#${view.pc.number}`;
     const ready = view.phase === 'ready';
@@ -304,7 +304,15 @@
     if (view && view.lockBackground) { document.body.style.setProperty('--lock-bg', `url("${view.lockBackground}")`); document.body.classList.add('has-bg'); }
     else document.body.classList.remove('has-bg');
   }
-  $('useBtn').onclick = () => { revealed = true; render(); };
+  // "Use this computer" asks who is using it. Guest shows the QR code and code entry as before; Admin asks for the
+  // admin code in the Staff box (no admin code, no admin account).
+  $('useBtn').onclick = () => { $('useBtn').hidden = true; $('chooser').hidden = false; };
+  $('chooseGuest').onclick = () => { $('chooser').hidden = true; revealed = true; render(); };
+  $('chooseAdmin').onclick = () => {
+    $('chooser').hidden = true;
+    $('staffErr').textContent = 'Enter the admin code.';
+    $('staff').showModal(); setTimeout(() => $('staffPw').focus(), 50);
+  };
 
   lpc.on('state', (v) => { view = v; render(); });
 
