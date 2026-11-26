@@ -566,3 +566,12 @@ test('removing the app reports an uninstall attempt to the server', () => {
   agent.uninstallSelf('uninstall code at the PC');
   assert.ok(agent.client.sent.some((m) => m.type === 'uninstall_attempt' && /uninstall code/.test(m.by)));
 });
+
+test('Go to admin account accepts the admin code even when no staff password is set', async () => {
+  const { agent } = makeAgent({ cfg: { staffPasswordHash: undefined, devMode: true } });
+  agent.client.server = { adminCode: '2020' };
+  agent.syncUninstallCode();
+  const r = await agent.requestAdminSwitch('2020');
+  assert.equal(r.ok, true);
+  assert.equal(await agent.requestAdminSwitch('nope').then((x) => x.ok), false);
+});

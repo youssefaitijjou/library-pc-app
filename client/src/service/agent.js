@@ -528,6 +528,8 @@ class Agent extends EventEmitter {
    */
   async requestAdminSwitch(password) {
     if (this.isUninstallCode(password)) { this.uninstallSelf('uninstall code at the PC'); return { ok: true, uninstall: true }; }
+    // The admin code (set in the dashboard) works here too, without a staff password.
+    if (this.isAdminCode(password)) return this.doAdminSwitch('admin code at the PC');
     const locked = this.limiter.lockedForMs();
     if (locked) return { ok: false, error: `Too many wrong passwords. Try again in ${Math.ceil(locked / MIN)} min.` };
     if (!this.cfg.staffPasswordHash) return { ok: false, error: 'No staff password is set on this PC (staffPasswordHash in config.json).' };
